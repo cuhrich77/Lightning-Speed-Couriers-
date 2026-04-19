@@ -706,8 +706,13 @@ function showError(id, msg) {
 }
 
 async function signOut() {
+  // Set driver offline before signing out
+  if (currentUser) {
+    await sb.from('drivers').update({ is_online: false }).eq('email', currentUser.email);
+  }
   await sb.auth.signOut();
   currentDriverEmail = '';
+  isOnline = false;
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   showStep('step-email');
@@ -752,6 +757,28 @@ async function showApp(user) {
   document.getElementById('profile-name').textContent = name;
   document.getElementById('profile-email').textContent = user.email || '';
   document.getElementById('profile-avatar').textContent = name[0].toUpperCase();
+
+  // ── Set driver online on login ──
+  isOnline = true;
+  const toggle = document.getElementById('online-toggle');
+  const label = document.getElementById('online-label');
+  toggle.classList.add('online');
+  label.textContent = 'Online';
+
+  const onlineUpdate = { is_online: true, last_location_at: new Date().toISOString() };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      sb.from('drivers').update({
+        ...onlineUpdate,
+        last_lat: pos.coords.latitude,
+        last_lng: pos.coords.longitude
+      }).eq('email', user.email);
+    }, () => {
+      sb.from('drivers').update(onlineUpdate).eq('email', user.email);
+    });
+  } else {
+    await sb.from('drivers').update(onlineUpdate).eq('email', user.email);
+  }
 
   loadDeliveries();
 }
@@ -1136,6 +1163,15 @@ function showSection(name) {
 
 // ── INIT ──
 checkAuth();
+
+// Set driver offline if browser/tab is closed
+window.addEventListener('beforeunload', () => {
+  if (currentUser) {
+    navigator.sendBeacon(`${SUPABASE_URL}/rest/v1/drivers?email=eq.${encodeURIComponent(currentUser.email)}`,
+      JSON.stringify({ is_online: false })
+    );
+  }
+});
 
 // Auto-refresh every 60 seconds
 setInterval(() => {

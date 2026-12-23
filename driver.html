@@ -376,33 +376,13 @@
 
   <!-- STEP 2A: Permanent password login -->
   <div class="login-card" id="step-password" style="display:none;">
-    <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center;">Welcome back!</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center;">Enter your password, or your access code if this is your first time</div>
     <div id="driver-email-display" style="font-size:14px;font-weight:600;text-align:center;color:var(--accent);margin-bottom:20px;"></div>
     <div id="login-error-pw" class="login-error"></div>
     <div class="field-label">Password</div>
-    <input class="field-input" type="password" id="login-password" placeholder="Enter your password" onkeydown="if(event.key==='Enter')signInWithPassword()" />
+    <input class="field-input" type="password" id="login-password" placeholder="Password or access code" onkeydown="if(event.key==='Enter')signInWithPassword()" />
     <button class="btn-login" onclick="signInWithPassword()">Sign In →</button>
     <button onclick="backToEmail()" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;">← Use a different email</button>
-  </div>
-
-  <!-- STEP 2B: First login — send temp code -->
-  <div class="login-card" id="step-tempcode" style="display:none;">
-    <div style="font-size:13px;color:var(--muted);margin-bottom:6px;text-align:center;">First time logging in?</div>
-    <div id="driver-email-display-2" style="font-size:14px;font-weight:600;text-align:center;color:var(--accent);margin-bottom:12px;"></div>
-    <div style="font-size:13px;color:var(--muted);margin-bottom:20px;text-align:center;">We'll email you a temporary access code to get started.</div>
-    <div id="login-error-tc" class="login-error"></div>
-    <button class="btn-login" onclick="sendTempCode()">📧 Send My Access Code</button>
-    <button onclick="backToEmail()" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;">← Use a different email</button>
-  </div>
-
-  <!-- STEP 3: Enter temp code -->
-  <div class="login-card" id="step-temppass" style="display:none;">
-    <div style="font-size:13px;color:var(--muted);margin-bottom:20px;text-align:center;">Check your email for your access code and enter it below.</div>
-    <div id="login-error-2" class="login-error"></div>
-    <div class="field-label">Temporary Access Code</div>
-    <input class="field-input" type="password" id="login-temppass" placeholder="Enter your access code" onkeydown="if(event.key==='Enter')signInWithTempPassword()" />
-    <button class="btn-login" onclick="signInWithTempPassword()">Sign In →</button>
-    <button onclick="backToEmail()" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;">← Back</button>
   </div>
 
   <!-- STEP 4: Set permanent password -->
@@ -539,6 +519,8 @@
 
 <script>
 // ── Supabase ──
+// Read before the client consumes the URL: did we arrive from a password reset email?
+let isRecovery = window.location.hash.includes('type=recovery');
 const sb = supabase.createClient(
   'https://zrzynhdrtknslfxjuwdj.supabase.co',
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyenluaGRydGtuc2xmeGp1d2RqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5OTE2NzgsImV4cCI6MjA5MDU2NzY3OH0.n1k6IO7dVn4_rR90QLEwIMHsHpBu9qJNxze8eHiFby8'
@@ -556,13 +538,13 @@ const EMAILJS_PUBLIC_KEY      = 'UNEZC1I-LA3nE2pe3';
 
 // ── HELPERS ──
 function hideAllSteps() {
-  ['step-email','step-password','step-tempcode','step-temppass','step-newpass']
+  ['step-email','step-password','step-newpass']
     .forEach(id => document.getElementById(id).style.display = 'none');
 }
 function showStep(id) { hideAllSteps(); document.getElementById(id).style.display = 'block'; }
 function backToEmail() { showStep('step-email'); clearErrors(); }
 function clearErrors() {
-  ['login-error','login-error-pw','login-error-tc','login-error-2','login-error-3']
+  ['login-error','login-error-pw','login-error-3']
     .forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
 }
 function showError(id, msg) {
@@ -570,43 +552,14 @@ function showError(id, msg) {
   if (el) { el.textContent = msg; el.style.display = 'block'; }
 }
 
-// ── STEP 1: Check email ──
-async function checkDriverEmail() {
-  const email = document.getElementById('login-email').value.trim();
+// ── STEP 1: Email (no database lookup before sign-in) ──
+function checkDriverEmail() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
   if (!email) { showError('login-error', 'Please enter your email address'); return; }
-
-  const btn = document.getElementById('btn-continue');
-  btn.textContent = 'Checking...'; btn.disabled = true;
-
-  const { data: driver, error } = await sb
-    .from('drivers')
-    .select('name, status, password_changed, temp_password')
-    .eq('email', email)
-    .single();
-
-  btn.textContent = 'Continue →'; btn.disabled = false;
-
-  if (error || !driver) {
-    showError('login-error', '⛔ No active driver account found for this email. Contact your administrator.');
-    return;
-  }
-  if (driver.status !== 'active') {
-    showError('login-error', '⛔ Your account is inactive. Contact your administrator.');
-    return;
-  }
-
   currentDriverEmail = email;
-
-  if (driver.password_changed) {
-    // Show password login
-    document.getElementById('driver-email-display').textContent = email;
-    showStep('step-password');
-    setTimeout(() => document.getElementById('login-password').focus(), 100);
-  } else {
-    // Show send temp code
-    document.getElementById('driver-email-display-2').textContent = email;
-    showStep('step-tempcode');
-  }
+  document.getElementById('driver-email-display').textContent = email;
+  showStep('step-password');
+  setTimeout(() => document.getElementById('login-password').focus(), 100);
 }
 
 // ── STEP 2A: Sign in with permanent password ──
@@ -624,56 +577,6 @@ async function signInWithPassword() {
   if (error) {
     showError('login-error-pw', '❌ Incorrect password. Please try again.');
   }
-}
-
-// ── STEP 2B: Send temp code ──
-async function sendTempCode() {
-  const btn = document.querySelector('#step-tempcode .btn-login');
-  btn.textContent = 'Sending...'; btn.disabled = true;
-
-  const { data: driver } = await sb
-    .from('drivers')
-    .select('name, temp_password')
-    .eq('email', currentDriverEmail)
-    .single();
-
-  if (!driver?.temp_password) {
-    showError('login-error-tc', 'No access code found. Contact your administrator.');
-    btn.textContent = '📧 Send My Access Code'; btn.disabled = false;
-    return;
-  }
-
-  try {
-    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_DRIVER_TEMPLATE_ID, {
-      driver_name:   driver.name,
-      driver_email:  currentDriverEmail,
-      temp_password: driver.temp_password
-    }, EMAILJS_PUBLIC_KEY);
-  } catch(e) { console.warn('Email failed:', e); }
-
-  btn.textContent = '📧 Send My Access Code'; btn.disabled = false;
-  showStep('step-temppass');
-}
-
-// ── STEP 3: Sign in with temp code ──
-async function signInWithTempPassword() {
-  const tempPass = document.getElementById('login-temppass').value.trim();
-  if (!tempPass) { showError('login-error-2', 'Please enter your access code'); return; }
-
-  const btn = document.querySelector('#step-temppass .btn-login');
-  btn.textContent = 'Signing in...'; btn.disabled = true;
-
-  const { error } = await sb.auth.signInWithPassword({ email: currentDriverEmail, password: tempPass });
-
-  btn.textContent = 'Sign In →'; btn.disabled = false;
-
-  if (error) {
-    showError('login-error-2', '❌ Incorrect access code. Check your email and try again.');
-    return;
-  }
-
-  // Go to set new password step
-  showStep('step-newpass');
 }
 
 // ── STEP 4: Set permanent password ──
@@ -695,7 +598,14 @@ async function setNewPassword() {
     return;
   }
 
-  await sb.from('drivers').update({ password_changed: true, temp_password: null }).eq('email', currentDriverEmail);
+  const { error: flagError } = await sb.from('drivers').update({ password_changed: true }).eq('email', currentDriverEmail);
+  if (flagError) {
+    showError('login-error-3', 'Password saved, but your account did not update. Contact your administrator.');
+  } else {
+    isRecovery = false;
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) showApp(session.user);
+  }
 
   btn.textContent = 'Save Password & Enter App →'; btn.disabled = false;
 }
@@ -742,7 +652,7 @@ async function showApp(user) {
     return;
   }
 
-  if (!driver.password_changed) {
+  if (!driver.password_changed || isRecovery) {
     document.getElementById('login-screen').style.display = 'flex';
     showStep('step-newpass');
     return;
@@ -904,7 +814,7 @@ function renderDeliveries(deliveries) {
       </div>
 
       <div class="card-actions">
-        <button class="action-btn btn-navigate" onclick="navigate('${encodeURIComponent(d.pickup_address)}', '${encodeURIComponent(d.dropoff_address)}', '${d.status}')">
+        <button class="action-btn btn-navigate" onclick="navigate('${encodeURIComponent(d.pickup_address).replace(/'/g,'%27')}', '${encodeURIComponent(d.dropoff_address).replace(/'/g,'%27')}', '${d.status}')">
           🗺 Navigate
         </button>
         <button class="action-btn btn-call" onclick="callCustomer('${d.customer_phone}')">
@@ -1116,7 +1026,7 @@ async function onQRSuccess(decodedText) {
       ${data.notes ? `<div class="scan-row"><span class="scan-label">Notes</span><span class="scan-val">${data.notes}</span></div>` : ''}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="action-btn btn-navigate" onclick="navigate('${encodeURIComponent(data.pickup_address)}', '${encodeURIComponent(data.dropoff_address)}', '${data.status}')">🗺 Navigate</button>
+      <button class="action-btn btn-navigate" onclick="navigate('${encodeURIComponent(data.pickup_address).replace(/'/g,'%27')}', '${encodeURIComponent(data.dropoff_address).replace(/'/g,'%27')}', '${data.status}')">🗺 Navigate</button>
       <button class="action-btn btn-call" onclick="callCustomer('${data.customer_phone}')">📞 Call</button>
     </div>
     <div style="margin-top:12px;">

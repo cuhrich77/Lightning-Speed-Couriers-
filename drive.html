@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drive With Us — Lightning Speed Couriers</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:#0a0812;color:#fff;font-size:15px;padding:24px 16px 48px}
+  main{max-width:520px;margin:0 auto}
+  a{color:#FF6A00}
+  h1{font-family:'DM Serif Display',serif;font-size:32px;margin:20px 0 8px}
+  p{color:#c8c4be;line-height:1.5;margin-bottom:16px}
+  ol{color:#c8c4be;margin:0 0 24px 20px;line-height:1.7}
+  label{display:block;font-size:13px;color:#c8c4be;margin:14px 0 6px}
+  input,select,textarea{width:100%;padding:12px;background:#161327;border:1px solid rgba(255,255,255,.15);border-radius:4px;color:#fff;font:inherit}
+  .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:#c8c4be;font-size:14px}
+  .check input{width:auto;margin-top:3px}
+  button{width:100%;margin-top:22px;padding:14px;background:#FF6A00;border:0;border-radius:4px;color:#fff;font:500 16px 'DM Sans',sans-serif;cursor:pointer}
+  button:disabled{opacity:.6}
+  #error{color:#f87171;margin-top:12px}
+  .trap{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html">← Lightning Speed Couriers</a>
+  <h1>Drive With Us</h1>
+  <p>Apply here first. Driver app access comes after approval.</p>
+  <ol><li>Send your application</li><li>We review it and contact you</li><li>License, insurance and background checks</li><li>Sign paperwork and get your app login</li></ol>
+  <form id="form">
+    <label for="name">Full name</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
+    <label for="email">Email</label><input id="email" type="email" required maxlength="120" autocomplete="email">
+    <label for="phone">Phone</label><input id="phone" type="tel" required pattern="[0-9+\(\)\. \-]{7,25}" autocomplete="tel">
+    <label for="zip">ZIP code</label><input id="zip" required pattern="[0-9]{5}" inputmode="numeric" maxlength="5">
+    <label for="vehicle">Vehicle</label>
+    <select id="vehicle" required><option value="">Choose one</option><option>Car</option><option>SUV</option><option>Pickup truck</option><option>Van</option><option>Motorcycle / scooter</option><option>Bicycle</option></select>
+    <label for="availability">When can you drive?</label><input id="availability" required maxlength="200" placeholder="Weekdays 8 to 5, weekends">
+    <label for="notes">Anything else? (optional)</label><textarea id="notes" rows="3" maxlength="1000" placeholder="Delivery experience, medical courier training"></textarea>
+    <p style="margin:12px 0 0;font-size:13px">Don't include Social Security or license numbers.</p>
+    <input class="trap" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="check"><input type="checkbox" required><span>I am at least 18 and have any license and insurance my vehicle requires.</span></label>
+    <label class="check"><input type="checkbox" required><span>Lightning Speed Couriers may contact me about this application by phone, text or email.</span></label>
+    <button id="send">Send application</button>
+    <div id="error" role="alert"></div>
+  </form>
+  <div id="done" hidden><h1>Application received</h1><p>Thank you. We'll contact you about next steps.</p></div>
+</main>
+<script>
+const sb = supabase.createClient('https://zrzynhdrtknslfxjuwdj.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyenluaGRydGtuc2xmeGp1d2RqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5OTE2NzgsImV4cCI6MjA5MDU2NzY3OH0.n1k6IO7dVn4_rR90QLEwIMHsHpBu9qJNxze8eHiFby8');
+const $ = id => document.getElementById(id);
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('error').textContent = '';
+  if ($('website').value) return;  // spam trap
+  $('send').disabled = true;
+  const row = {};
+  ['name','email','phone','zip','vehicle','availability','notes'].forEach(k => row[k] = $(k).value.trim());
+  row.email = row.email.toLowerCase();
+  const { error } = await sb.from('driver_applications').insert([row]);
+  // 23505 = this email already applied
+  if (error && error.code !== '23505') {
+    $('error').textContent = 'Could not send your application. Please remove any < or > characters and try again.';
+    $('send').disabled = false;
+    return;
+  }
+  $('form').hidden = true;
+  $('done').hidden = false;
+});
+</script>
+</body>
+</html>

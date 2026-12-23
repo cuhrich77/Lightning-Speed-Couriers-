@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard — Lightning Speed Couriers</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDoSc-yy9nk3Tcm2a-EqxfXpPUyDrp0I3k&libraries=places,geocoding"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080612;
+    --surface: #100e1f;
+    --surface2: #171428;
+    --border: rgba(255,255,255,0.08);
+    --accent: #FF6A00;
+    --accent2: #FFD700;
+    --text: #f0eeff;
+    --muted: rgba(240,238,255,0.45);
+    --success: #4ade80;
+    --warning: #facc15;
+    --danger: #f87171;
+    --info: #60a5fa;
+    --radius: 8px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── LOGIN SCREEN ── */
+  #login-screen {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+    position: relative; overflow: hidden;
+  }
+  #login-screen::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 50%, rgba(255,106,0,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 20%, rgba(255,215,0,0.06) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 52px 44px;
+    width: 100%; max-width: 420px;
+    text-align: center;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+    position: relative; z-index: 1;
+    animation: fadeUp .5s ease;
+  }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+  .login-bolt { font-size: 52px; margin-bottom: 16px; filter: drop-shadow(0 0 20px rgba(255,106,0,0.6)); }
+  .login-card h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px; letter-spacing: 2px;
+    color: var(--accent); margin-bottom: 6px;
+  }
+  .login-card p { color: var(--muted); margin-bottom: 36px; font-size: 14px; }
+  .btn-google {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    width: 100%; padding: 14px 20px;
+    background: white; color: #333;
+    border: none; border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+  .btn-google:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .google-icon { width: 20px; height: 20px; }
+  .login-note { margin-top: 20px; font-size: 12px; color: var(--muted); }
+
+  /* ── DASHBOARD ── */
+  #dashboard { display: none; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; top: 0; left: 0;
+    width: 220px; height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 50; padding: 24px 0;
+  }
+  .sidebar-logo {
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .sidebar-logo .brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; letter-spacing: 2px; color: var(--accent);
+  }
+  .sidebar-logo .sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 20px; cursor: pointer;
+    color: var(--muted); font-size: 14px; font-weight: 400;
+    transition: all .15s; border-left: 3px solid transparent;
+    user-select: none;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(255,106,0,0.08); }
+  .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+  .sidebar-footer { margin-top: auto; padding: 16px 20px; border-top: 1px solid var(--border); }
+  .user-info { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; color: white; overflow: hidden;
+  }
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-email { font-size: 11px; color: var(--muted); }
+  .btn-signout {
+    width: 100%; padding: 8px; background: transparent;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; cursor: pointer; transition: all .2s;
+  }
+  .btn-signout:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* MAIN CONTENT */
+  .main {
+    margin-left: 220px;
+    padding: 32px;
+    min-height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 32px;
+  }
+  .page-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px; letter-spacing: 2px; color: var(--text);
+  }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .btn-refresh {
+    padding: 8px 16px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; cursor: pointer; transition: all .2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* STATS CARDS */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: rgba(255,106,0,0.3); }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .stat-card.orange::before { background: var(--accent); }
+  .stat-card.gold::before { background: var(--accent2); }
+  .stat-card.green::before { background: var(--success); }
+  .stat-card.blue::before { background: var(--info); }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 1px; line-height: 1; }
+  .stat-card.orange .stat-value { color: var(--accent); }
+  .stat-card.gold .stat-value { color: var(--accent2); }
+  .stat-card.green .stat-value { color: var(--success); }
+  .stat-card.blue .stat-value { color: var(--info); }
+  .stat-icon { position: absolute; top: 20px; right: 20px; font-size: 28px; opacity: 0.2; }
+
+  /* FILTERS */
+  .filters {
+    display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;
+  }
+  .search-box {
+    flex: 1; min-width: 200px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 0 14px;
+    transition: border-color .2s;
+  }
+  .search-box:focus-within { border-color: var(--accent); }
+  .search-box input {
+    flex: 1; padding: 10px 0; background: none; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+  }
+  .search-box input::placeholder { color: var(--muted); }
+  .filter-select {
+    padding: 10px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px;
+    outline: none; cursor: pointer; transition: border-color .2s;
+    appearance: none; padding-right: 28px;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+  .filter-wrap { position: relative; }
+  .filter-wrap::after {
+    content: '▾'; position: absolute; right: 10px; top: 50%;
+    transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 12px;
+  }
+
+  /* TABLE */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .table-title { font-weight: 600; font-size: 15px; }
+  .table-count { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 12px 16px; text-align: left;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); font-weight: 500;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  td {
+    padding: 14px 16px; font-size: 13px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* STATUS BADGE */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.confirmed { background: rgba(96,165,250,0.15); color: var(--info); }
+  .badge.picked-up { background: rgba(250,204,21,0.15); color: var(--warning); }
+  .badge.in-transit { background: rgba(255,106,0,0.15); color: var(--accent); }
+  .badge.delivered { background: rgba(74,222,128,0.15); color: var(--success); }
+  .badge.cancelled { background: rgba(248,113,113,0.15); color: var(--danger); }
+  .badge.test { background: rgba(255,255,255,0.08); color: var(--muted); }
+
+  /* STATUS SELECT */
+  .status-select {
+    padding: 5px 10px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px;
+    outline: none; cursor: pointer;
+  }
+  .status-select:focus { border-color: var(--accent); }
+
+  /* ACTION BUTTONS */
+  .btn-view {
+    padding: 5px 12px; background: transparent;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 12px; cursor: pointer; transition: all .15s;
+  }
+  .btn-view:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 200; display: none; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px; width: 100%; max-width: 520px;
+    max-height: 90vh; overflow-y: auto;
+    animation: fadeUp .25s ease;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 1px; color: var(--accent); }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .modal-close:hover { color: var(--text); }
+  .modal-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .modal-row:last-child { border-bottom: none; }
+  .modal-label { color: var(--muted); }
+  .modal-value { font-weight: 500; text-align: right; max-width: 60%; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+
+  /* LOADING */
+  .loading { text-align: center; padding: 40px; color: var(--muted); }
+  .spinner {
+    width: 32px; height: 32px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .8s linear infinite; margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 20px;
+    font-size: 13px; z-index: 300;
+    transform: translateY(80px); opacity: 0;
+    transition: all .3s ease;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--success); color: var(--success); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* DRIVERS */
+  .driver-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 20px; }
+  .driver-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    transition: border-color .2s;
+  }
+  .driver-card:hover { border-color: rgba(255,106,0,0.3); }
+  .driver-card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .driver-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; color: white; flex-shrink: 0;
+  }
+  .driver-name { font-size: 15px; font-weight: 600; }
+  .driver-email { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .driver-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .driver-tag {
+    font-size: 11px; padding: 3px 10px; border-radius: 20px;
+    background: rgba(255,255,255,0.06); color: var(--muted);
+  }
+  .driver-status-active { background: rgba(74,222,128,0.12); color: var(--success); }
+  .driver-status-inactive { background: rgba(248,113,113,0.12); color: var(--danger); }
+  .driver-actions { display: flex; gap: 8px; }
+  .btn-driver-action {
+    flex: 1; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 12px; cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .btn-driver-action:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-driver-danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ADD DRIVER FORM */
+  .add-driver-form {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 24px;
+    display: none;
+  }
+  .add-driver-form.open { display: block; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .form-field label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 6px; }
+  .form-field input, .form-field select {
+    width: 100%; padding: 10px 14px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none;
+    transition: border-color .2s;
+  }
+  .form-field input:focus, .form-field select:focus { border-color: var(--accent); }
+  .form-field input::placeholder { color: var(--muted); }
+  .form-field select option { background: #120a20; }
+  .btn-add-submit {
+    padding: 10px 24px; background: var(--accent); color: white;
+    border: none; border-radius: 6px; font-family: 'DM Sans', sans-serif;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s;
+  }
+  .btn-add-submit:hover { background: #e05500; }
+  .btn-cancel-form {
+    padding: 10px 20px; background: transparent; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; margin-left: 8px;
+  }
+
+  /* RESPONSIVE */
+  @media(max-width: 900px) {
+    .sidebar { width: 60px; }
+    .sidebar-logo, .nav-item span:not(.nav-icon), .sidebar-footer .user-name,
+    .sidebar-footer .user-email, .btn-signout { display: none; }
+    .nav-item { justify-content: center; padding: 14px; }
+    .main { margin-left: 60px; padding: 20px; }
+    .stats-grid { grid-template-columns: repeat(2,1fr); }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-bolt">⚡</div>
+    <h1>Lightning Speed</h1>
+    <p>Admin Dashboard — Sign in to manage your bookings</p>
+    <button class="btn-google" onclick="signInWithGoogle()">
+      <svg class="google-icon" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+      </svg>
+      Sign in with Google
+    </button>
+    <p class="login-note">🔒 Access restricted to authorised admins only</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="brand">⚡ LSC</div>
+      <div class="sub">Admin Panel</div>
+    </div>
+    <div class="nav-item active" onclick="showSection('bookings')">
+      <span class="nav-icon">📋</span><span>Bookings</span>
+    </div>
+    <div class="nav-item" onclick="showSection('dispatch')">
+      <span class="nav-icon">🚦</span><span>Dispatch</span>
+    </div>
+    <div class="nav-item" onclick="showSection('earnings')">
+      <span class="nav-icon">💰</span><span>Earnings</span>
+    </div>
+    <div class="nav-item" onclick="showSection('drivers')">
+      <span class="nav-icon">🚗</span><span>Drivers</span>
+    </div>
+    <div class="nav-item" onclick="showSection('applicants')">
+      <span class="nav-icon">📝</span><span>Applicants</span>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div>
+          <div class="user-name" id="user-name">Admin</div>
+          <div class="user-email" id="user-email"></div>
+        </div>
+      </div>
+      <button class="btn-signout" onclick="signOut()">Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- BOOKINGS SECTION -->
+    <div id="section-bookings">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Bookings</div>
+          <div class="page-sub">All customer orders — click a row to view details</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn-refresh" onclick="loadBookings()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid">
+        <div class="stat-card orange">
+          <div class="stat-label">Total Bookings</div>
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-icon">📦</div>
+        </div>
+        <div class="stat-card gold">
+          <div class="stat-label">Total Revenue</div>
+          <div class="stat-value" id="stat-revenue">—</div>
+          <div class="stat-icon">💰</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Delivered</div>
+          <div class="stat-value" id="stat-delivered">—</div>
+          <div class="stat-icon">✅</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">In Progress</div>
+          <div class="stat-value" id="stat-progress">—</div>
+          <div class="stat-icon">🚀</div>
+        </div>
+      </div>
+
+      <!-- FILTERS -->
+      <div class="filters">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="search-input" placeholder="Search by name, address, reference..." oninput="filterBookings()">
+        </div>
+        <div class="filter-wrap">
+          <select class="filter-select" id="status-filter" onchange="filterBookings()">
+            <option value="">All Statuses</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Picked Up">Picked Up</option>
+            <option value="In Transit">In Transit</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="filter-wrap">
+          <select class="filter-select" id="type-filter" onchange="filterBookings()">
+            <option value="">All Types</option>
+            <option value="Document">Document</option>
+            <option value="Small Box">Small Box</option>
+            <option value="Large Box">Large Box</option>
+            <option value="Medical Supply">Medical Supply</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">All Bookings</div>
+          <div class="table-count" id="table-count">Loading...</div>
+        </div>
+        <div id="table-container">
+          <div class="loading">
+            <div class="spinner"></div>
+            Loading bookings...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EARNINGS SECTION -->
+    <!-- DISPATCH SECTION -->
+    <div id="section-dispatch" style="display:none;">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Dispatch</div>
+          <div class="page-sub">Auto-assign drivers to unassigned bookings based on availability</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn-refresh" onclick="runAutoDispatch()">⚡ Auto Dispatch All</button>
+          <button class="btn-refresh" onclick="loadDispatch()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <!-- DRIVER STATUS GRID -->
+      <div style="margin-bottom:24px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:12px;font-weight:500;">Driver Availability</div>
+        <div id="dispatch-drivers" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+
+      <!-- UNASSIGNED BOOKINGS -->
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">Unassigned Bookings</div>
+          <div class="table-count" id="unassigned-count">—</div>
+        </div>
+        <div id="unassigned-list">
+          <div class="loading"><div class="spinner"></div>Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="section-earnings" style="display:none;">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Earnings</div>
+          <div class="page-sub">Revenue breakdown by delivery type</div>
+        </div>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(2,1fr);">
+        <div class="stat-card gold">
+          <div class="stat-label">Total Revenue</div>
+          <div class="stat-value" id="earn-total">—</div>
+          <div class="stat-icon">💰</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Avg per Booking</div>
+          <div class="stat-value" id="earn-avg">—</div>
+          <div class="stat-icon">📊</div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-header"><div class="table-title">Revenue by Delivery Type</div></div>
+        <div id="earnings-table"></div>
+      </div>
+    </div>
+
+    <!-- DRIVERS SECTION -->
+    <div id="section-drivers" style="display:none;">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Drivers</div>
+          <div class="page-sub">Manage approved drivers who can access the driver app</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn-refresh" onclick="toggleAddDriverForm()">➕ Add Driver</button>
+          <button class="btn-refresh" onclick="loadDrivers()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <!-- ADD DRIVER FORM -->
+      <div class="add-driver-form" id="add-driver-form" style="display:none;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;color:var(--accent);margin-bottom:16px;">Add New Driver</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Full Name</label>
+            <input type="text" id="driver-name" placeholder="John Smith" />
+          </div>
+          <div class="form-field">
+            <label>Email Address</label>
+            <input type="email" id="driver-email" placeholder="john@example.com" />
+          </div>
+          <div class="form-field">
+            <label>Phone Number</label>
+            <input type="tel" id="driver-phone" placeholder="+1 555 000 0000" />
+          </div>
+          <div class="form-field">
+            <label>Status</label>
+            <select id="driver-status">
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-add-submit" onclick="addDriver()">Add Driver</button>
+        <button class="btn-cancel-form" onclick="toggleAddDriverForm()">Cancel</button>
+      </div>
+
+      <!-- DRIVER CARDS -->
+      <div id="drivers-grid">
+        <div class="loading"><div class="spinner"></div>Loading drivers...</div>
+      </div>
+    </div>
+
+    <!-- APPLICANTS SECTION -->
+    <div id="section-applicants" style="display:none;">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Applicants</div>
+          <div class="page-sub">Complete all four checks before adding someone as a driver</div>
+        </div>
+        <div class="topbar-right"><button class="btn-refresh" onclick="loadApplicants()">🔄 Refresh</button></div>
+      </div>
+      <div id="applicants-list"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- BOOKING DETAIL MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-ref">Booking</div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+
+// ── Supabase ──
+const SUPABASE_URL = 'https://zrzynhdrtknslfxjuwdj.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyenluaGRydGtuc2xmeGp1d2RqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5OTE2NzgsImV4cCI6MjA5MDU2NzY3OH0.n1k6IO7dVn4_rR90QLEwIMHsHpBu9qJNxze8eHiFby8';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allBookings = [];
+
+// ── AUTH ──
+async function signInWithGoogle() {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.href }
+  });
+  if (error) showToast('Sign in failed: ' + error.message, 'error');
+}
+
+async function signOut() {
+  await sb.auth.signOut();
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+}
+
+async function checkAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) showDashboard(session.user);
+  sb.auth.onAuthStateChange((event, session) => {
+    if (session) showDashboard(session.user);
+    else {
+      document.getElementById('dashboard').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+  });
+}
+
+async function showDashboard(user) {
+  const { data: isAdmin } = await sb.rpc('lsc_is_admin');
+  if (!isAdmin) {
+    showToast('This account is not an admin', 'error');
+    await sb.auth.signOut();
+    return;
+  }
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('user-name').textContent = user.user_metadata?.full_name || 'Admin';
+  document.getElementById('user-email').textContent = user.email || '';
+  const avatar = document.getElementById('user-avatar');
+  if (user.user_metadata?.avatar_url) {
+    avatar.innerHTML = `<img src="${user.user_metadata.avatar_url}" alt="avatar">`;
+  } else {
+    avatar.textContent = (user.email || 'A')[0].toUpperCase();
+  }
+  loadBookings();
+}
+
+// ── LOAD BOOKINGS ──
+async function loadBookings() {
+  document.getElementById('table-container').innerHTML = `
+    <div class="loading"><div class="spinner"></div>Loading bookings...</div>`;
+
+  const { data, error } = await sb
+    .from('bookings')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    document.getElementById('table-container').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠️</div>Error loading bookings: ${error.message}</div>`;
+    return;
+  }
+
+  allBookings = data || [];
+  updateStats(allBookings);
+  updateEarnings(allBookings);
+  renderTable(allBookings);
+}
+
+// ── STATS ──
+function updateStats(bookings) {
+  const real = bookings.filter(b => b.status !== 'Test');
+  const revenue = real.reduce((sum, b) => sum + (b.total_price || 0), 0);
+  const delivered = real.filter(b => b.status === 'Delivered').length;
+  const inProgress = real.filter(b => ['Confirmed','Picked Up','In Transit'].includes(b.status)).length;
+  document.getElementById('stat-total').textContent = real.length;
+  document.getElementById('stat-revenue').textContent = '$' + revenue.toFixed(0);
+  document.getElementById('stat-delivered').textContent = delivered;
+  document.getElementById('stat-progress').textContent = inProgress;
+}
+
+// ── EARNINGS ──
+function updateEarnings(bookings) {
+  const real = bookings.filter(b => b.status !== 'Test');
+  const total = real.reduce((sum, b) => sum + (b.total_price || 0), 0);
+  const avg = real.length ? total / real.length : 0;
+  document.getElementById('earn-total').textContent = '$' + total.toFixed(0);
+  document.getElementById('earn-avg').textContent = '$' + avg.toFixed(0);
+
+  const byType = {};
+  real.forEach(b => {
+    const t = b.delivery_type || 'Unknown';
+    if (!byType[t]) byType[t] = { count: 0, revenue: 0 };
+    byType[t].count++;
+    byType[t].revenue += b.total_price || 0;
+  });
+
+  let html = '<table><thead><tr><th>Delivery Type</th><th>Bookings</th><th>Revenue</th><th>Avg</th></tr></thead><tbody>';
+  Object.entries(byType).sort((a,b) => b[1].revenue - a[1].revenue).forEach(([type, d]) => {
+    html += `<tr><td>${type}</td><td>${d.count}</td><td>$${d.revenue.toFixed(2)}</td><td>$${(d.revenue/d.count).toFixed(2)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('earnings-table').innerHTML = html;
+}
+
+// ── FILTER ──
+function filterBookings() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const status = document.getElementById('status-filter').value;
+  const type = document.getElementById('type-filter').value;
+  const filtered = allBookings.filter(b => {
+    const matchSearch = !search || [b.customer_name, b.pickup_address, b.dropoff_address, b.booking_ref, b.recipient_name, b.customer_email].some(v => (v||'').toLowerCase().includes(search));
+    const matchStatus = !status || b.status === status;
+    const matchType = !type || b.delivery_type === type;
+    return matchSearch && matchStatus && matchType;
+  });
+  renderTable(filtered);
+}
+
+// ── RENDER TABLE ──
+function renderTable(bookings) {
+  document.getElementById('table-count').textContent = `${bookings.length} booking${bookings.length !== 1 ? 's' : ''}`;
+  if (!bookings.length) {
+    document.getElementById('table-container').innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div>No bookings found</div>`;
+    return;
+  }
+  let html = `<table><thead><tr><th>Reference</th><th>Customer</th><th>Pickup</th><th>Dropoff</th><th>Type</th><th>Date</th><th>Total</th><th>Driver</th><th>Status</th><th>Action</th></tr></thead><tbody>`;
+  bookings.forEach(b => {
+    const driverCell = b.assigned_driver_name
+      ? `<span style="color:var(--success);font-size:12px;">🚗 ${b.assigned_driver_name}</span>`
+      : `<button class="btn-view" onclick="manualDispatch('${b.id}')" style="font-size:11px;padding:4px 8px;">Assign</button>`;
+    html += `<tr>
+      <td><strong>${b.booking_ref || '—'}</strong></td>
+      <td>${b.customer_name || '—'}</td>
+      <td style="max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.pickup_address || '—'}</td>
+      <td style="max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.dropoff_address || '—'}</td>
+      <td>${b.delivery_type || '—'}</td>
+      <td>${b.pickup_date || '—'}</td>
+      <td>$${(b.total_price||0).toFixed(2)}</td>
+      <td>${driverCell}</td>
+      <td>
+        <select class="status-select" onchange="updateStatus('${b.id}', this.value)">
+          ${['Confirmed','Picked Up','In Transit','Delivered','Cancelled'].map(s => `<option value="${s}" ${b.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </td>
+      <td><button class="btn-view" onclick='viewBooking(${JSON.stringify(b)})'>View</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('table-container').innerHTML = html;
+}
+
+// ── UPDATE STATUS ──
+async function updateStatus(id, newStatus) {
+  const { error } = await sb.from('bookings').update({ status: newStatus }).eq('id', id);
+  if (error) { showToast('Failed to update status', 'error'); return; }
+  const booking = allBookings.find(b => b.id === id);
+  if (booking) booking.status = newStatus;
+  updateStats(allBookings);
+  showToast('✅ Status updated to ' + newStatus, 'success');
+}
+
+// ── VIEW BOOKING MODAL ──
+function viewBooking(b) {
+  document.getElementById('modal-ref').textContent = b.booking_ref || 'Booking Details';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-row"><span class="modal-label">Customer</span><span class="modal-value">${b.customer_name||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Email</span><span class="modal-value">${b.customer_email||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Phone</span><span class="modal-value">${b.customer_phone||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Pickup</span><span class="modal-value">${b.pickup_address||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Dropoff</span><span class="modal-value">${b.dropoff_address||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Date & Time</span><span class="modal-value">${b.pickup_date||'—'} · ${b.pickup_time||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Delivery Type</span><span class="modal-value">${b.delivery_type||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Speed</span><span class="modal-value">${b.delivery_speed||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Recipient</span><span class="modal-value">${b.recipient_name||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Recipient Phone</span><span class="modal-value">${b.recipient_phone||'—'}</span></div>
+    <div class="modal-row"><span class="modal-label">Notes</span><span class="modal-value">${b.notes||'None'}</span></div>
+    <div class="modal-row"><span class="modal-label">Total</span><span class="modal-value" style="color:var(--accent);font-size:18px;">$${(b.total_price||0).toFixed(2)}</span></div>
+    <div class="modal-row"><span class="modal-label">Status</span><span class="modal-value">${b.status||'—'}</span></div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+// ── SECTIONS ──
+function showSection(name) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('section-bookings').style.display = name === 'bookings' ? 'block' : 'none';
+  document.getElementById('section-dispatch').style.display = name === 'dispatch' ? 'block' : 'none';
+  document.getElementById('section-earnings').style.display = name === 'earnings' ? 'block' : 'none';
+  document.getElementById('section-drivers').style.display = name === 'drivers' ? 'block' : 'none';
+  document.getElementById('section-applicants').style.display = name === 'applicants' ? 'block' : 'none';
+  if (name === 'applicants') loadApplicants();
+  if (name === 'drivers') loadDrivers();
+  if (name === 'dispatch') loadDispatch();
+}
+
+// ── APPLICANTS ──
+const CHECKS = { chk_license: 'License verified', chk_insurance: 'Insurance verified',
+  chk_background: 'Background and driving record passed', chk_paperwork: 'Agreement and W-9 signed' };
+
+// Applicant text is untrusted: build elements with textContent, never innerHTML
+function el(tag, text, style) {
+  const n = document.createElement(tag);
+  if (text) n.textContent = text;
+  if (style) n.style.cssText = style;
+  return n;
+}
+
+async function loadApplicants() {
+  const list = document.getElementById('applicants-list');
+  list.textContent = 'Loading applicants...';
+  const { data, error } = await sb.from('driver_applications').select('*').order('created_at', { ascending: false });
+  if (error) { list.textContent = 'Error loading applicants: ' + error.message; return; }
+  list.textContent = data.length ? '' : 'No applications yet.';
+  data.forEach(a => list.appendChild(applicantCard(a)));
+}
+
+async function saveApplicant(id, change) {
+  const { error } = await sb.from('driver_applications').update(change).eq('id', id);
+  if (error) showToast('Failed to save', 'error');
+  loadApplicants();
+}
+
+function applicantCard(a) {
+  const card = el('div', '', 'background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:12px;line-height:1.7;');
+  card.appendChild(el('strong', a.name));
+  card.appendChild(el('div', `${a.email} · ${a.phone}`));
+  card.appendChild(el('div', `ZIP ${a.zip} · ${a.vehicle} · ${a.availability}`));
+  if (a.notes) card.appendChild(el('div', a.notes, 'color:var(--muted);'));
+  card.appendChild(el('div', 'Applied ' + new Date(a.created_at).toLocaleDateString(), 'color:var(--muted);font-size:12px;'));
+
+  const status = el('select', '', 'margin:8px 0;display:block;');
+  status.className = 'status-select';
+  ['new','reviewing','approved','declined'].forEach(s => status.add(new Option(s, s, false, a.status === s)));
+  status.onchange = () => saveApplicant(a.id, { status: status.value });
+  card.appendChild(status);
+
+  Object.entries(CHECKS).forEach(([key, label]) => {
+    const row = el('label', '', 'display:block;cursor:pointer;');
+    const box = el('input', '', 'margin-right:8px;');
+    box.type = 'checkbox';
+    box.checked = a[key];
+    box.onchange = () => saveApplicant(a.id, { [key]: box.checked });
+    row.append(box, label);
+    card.appendChild(row);
+  });
+
+  const add = el('button', '➕ Add as driver', 'margin-top:10px;');
+  add.className = 'btn-add-submit';
+  add.disabled = !(a.status === 'approved' && Object.keys(CHECKS).every(k => a[k]));
+  if (add.disabled) { add.style.opacity = '0.4'; add.title = 'Needs approved status and all four checks'; }
+  add.onclick = () => {
+    document.querySelector(`[onclick="showSection('drivers')"]`).click();
+    if (document.getElementById('add-driver-form').style.display === 'none') toggleAddDriverForm();
+    document.getElementById('driver-name').value = a.name;
+    document.getElementById('driver-email').value = a.email;
+    document.getElementById('driver-phone').value = a.phone;
+  };
+  card.appendChild(add);
+  return card;
+}
+
+// ── PASSWORD HELPERS ──
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$';
+  let pass = '';
+  for (let i = 0; i < 10; i++) pass += chars[Math.floor(Math.random() * chars.length)];
+  return pass;
+}
+function generatePassword() {
+  document.getElementById('driver-password').value = generateTempPassword();
+}
+function copyPassword() {
+  const pass = document.getElementById('driver-password').value;
+  if (!pass) { showToast('Generate a password first', 'error'); return; }
+  navigator.clipboard.writeText(pass).then(() => showToast('📋 Password copied!', 'success'));
+}
+
+// ── TOGGLE ADD DRIVER FORM ──
+function toggleAddDriverForm() {
+  const form = document.getElementById('add-driver-form');
+  const isVisible = form.style.display !== 'none' && form.style.display !== '';
+  form.style.display = isVisible ? 'none' : 'block';
+  if (!isVisible) {
+    document.getElementById('driver-name').value = '';
+    document.getElementById('driver-email').value = '';
+    document.getElementById('driver-phone').value = '';
+  }
+}
+
+// ── LOAD DRIVERS ──
+async function loadDrivers() {
+  document.getElementById('drivers-grid').innerHTML =
+    `<div class="loading"><div class="spinner"></div>Loading drivers...</div>`;
+  const { data, error } = await sb.from('drivers').select('*').order('created_at', { ascending: false });
+  if (error) {
+    document.getElementById('drivers-grid').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠️</div>Error: ${error.message}<br><small style="color:var(--muted)">Make sure the drivers table exists in Supabase.</small></div>`;
+    return;
+  }
+  if (!data.length) {
+    document.getElementById('drivers-grid').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">🚗</div>No drivers yet. Click <strong>Add Driver</strong> to get started.</div>`;
+    return;
+  }
+  let html = '<div class="driver-grid">';
+  data.forEach(d => {
+    const initials = (d.name || 'D').split(' ').map(n => n[0]).join('').toUpperCase().slice(0,2);
+    const statusClass = d.status === 'active' ? 'driver-status-active' : 'driver-status-inactive';
+    html += `
+    <div class="driver-card">
+      <div class="driver-card-top">
+        <div class="driver-avatar">${initials}</div>
+        <div>
+          <div class="driver-name">${d.name || '—'}</div>
+          <div class="driver-email">${d.email || '—'}</div>
+        </div>
+      </div>
+      <div class="driver-meta">
+        <span class="driver-tag ${statusClass}">${d.status === 'active' ? '✅ Active' : '❌ Inactive'}</span>
+        ${d.phone ? `<span class="driver-tag">📞 ${d.phone}</span>` : ''}
+      </div>
+      <div class="driver-actions">
+        <button class="btn-driver-action" onclick="toggleDriverStatus('${d.id}', '${d.status}')">
+          ${d.status === 'active' ? '⏸ Deactivate' : '▶ Activate'}
+        </button>
+        <button class="btn-driver-action" onclick="resetDriverPassword('${d.email}', '${d.name}')">
+          🔑 Reset Password
+        </button>
+        <button class="btn-driver-action btn-driver-danger" onclick="removeDriver('${d.id}', '${d.name}')">
+          🗑 Remove
+        </button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('drivers-grid').innerHTML = html;
+}
+
+// ── ADD DRIVER ──
+async function addDriver() {
+  const name = document.getElementById('driver-name').value.trim();
+  const email = document.getElementById('driver-email').value.trim().toLowerCase();
+  const phone = document.getElementById('driver-phone').value.trim();
+  const status = document.getElementById('driver-status').value;
+
+  if (!name || !email) { showToast('Name and email are required', 'error'); return; }
+
+  // Auto-generate temp password
+  const tempPassword = generateTempPassword();
+
+  // Create Supabase auth account
+  // Separate client, so creating a driver does not replace the admin's session
+  const signup = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: 'lsc-signup' }
+  });
+  const { error: signUpError } = await signup.auth.signUp({ email, password: tempPassword });
+  if (signUpError && !signUpError.message.includes('already registered')) {
+    showToast('Auth error: ' + signUpError.message, 'error'); return;
+  }
+
+  // Add to drivers table with temp password stored
+  const { error: dbError } = await sb.from('drivers').insert([{
+    name, email, phone, status,
+    password_changed: false
+  }]);
+
+  if (dbError) {
+    showToast(dbError.message.includes('unique') ? '⚠️ This email is already a driver' : dbError.message, 'error');
+    return;
+  }
+
+  if (signUpError) {
+    showToast('Driver added. This email already had a login: use Reset Password.', 'error');
+    toggleAddDriverForm(); loadDrivers(); return;
+  }
+
+  let emailed = true;
+  try {
+    await emailjs.send('service_8nr1ewk', 'template_hu3t7qj',
+      { driver_name: name, driver_email: email, temp_password: tempPassword }, 'UNEZC1I-LA3nE2pe3');
+  } catch (e) { emailed = false; console.warn('Email failed:', e); }
+
+  // Show confirmation with temp password
+  document.getElementById('modal-ref').textContent = '✅ Driver Added!';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-row"><span class="modal-label">Name</span><span class="modal-value">${name}</span></div>
+    <div class="modal-row"><span class="modal-label">Email</span><span class="modal-value">${email}</span></div>
+    <div class="modal-row" style="flex-direction:column;gap:10px;border:none;padding-top:16px;">
+      <span class="modal-label">🔑 Temporary Access Code</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <code style="background:var(--surface2);padding:12px 16px;border-radius:6px;font-size:20px;letter-spacing:3px;font-family:monospace;color:var(--accent);flex:1;text-align:center;">${tempPassword}</code>
+        <button onclick="navigator.clipboard.writeText('${tempPassword}').then(()=>showToast('Copied!','success'))" style="padding:12px;background:var(--accent);border:none;border-radius:6px;color:white;cursor:pointer;font-size:16px;">📋</button>
+      </div>
+      <span style="font-size:12px;color:var(--muted);">${emailed ? 'This code was emailed to the driver.' : 'The email did not send. Give the driver this code yourself.'} It is shown only once. They create their own password on first login.</span>
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+  toggleAddDriverForm();
+  loadDrivers();
+}
+
+// ── RESET DRIVER PASSWORD ──
+async function resetDriverPassword(email, name) {
+  const confirmed = confirm(`Send a password reset email to ${name} (${email})?`);
+  if (!confirmed) return;
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + '/driver.html'
+  });
+  if (error) {
+    showToast('Reset email failed: ' + error.message, 'error');
+  } else {
+    showToast(`✅ Password reset email sent to ${email}`, 'success');
+  }
+}
+
+// ── TOGGLE STATUS ──
+async function toggleDriverStatus(id, currentStatus) {
+  const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+  const { error } = await sb.from('drivers').update({ status: newStatus }).eq('id', id);
+  if (error) { showToast('Failed to update status', 'error'); return; }
+  showToast(`Driver ${newStatus === 'active' ? 'activated' : 'deactivated'}`, 'success');
+  loadDrivers();
+}
+
+// ── REMOVE DRIVER ──
+async function removeDriver(id, name) {
+  if (!confirm(`Remove ${name} from the driver list? They will lose access to the app.`)) return;
+  const { error } = await sb.from('drivers').delete().eq('id', id);
+  if (error) { showToast('Failed to remove driver', 'error'); return; }
+  showToast('Driver removed', 'success');
+  loadDrivers();
+}
+
+// ── DISPATCH ──
+
+// Haversine formula — distance between two lat/lng points in miles
+function getDistanceMiles(lat1, lng1, lat2, lng2) {
+  const R = 3958.8;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) *
+    Math.sin(dLng/2) * Math.sin(dLng/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Geocode an address using Google Maps
+async function geocodeAddress(address) {
+  return new Promise((resolve) => {
+    if (!window.google) { resolve(null); return; }
+    const geocoder = new google.maps.Geocoder();
+    geocoder.geocode({ address }, (results, status) => {
+      if (status === 'OK' && results[0]) {
+        resolve({
+          lat: results[0].geometry.location.lat(),
+          lng: results[0].geometry.location.lng()
+        });
+      } else { resolve(null); }
+    });
+  });
+}
+
+async function loadDispatch() {
+  // Load active drivers
+  const { data: drivers } = await sb.from('drivers').select('*').eq('status', 'active');
+  // Load active bookings with assignments
+  const { data: activeBookings } = await sb
+    .from('bookings')
+    .select('*')
+    .in('status', ['Confirmed', 'Picked Up', 'In Transit'])
+    .not('status', 'eq', 'Test');
+
+  const { data: unassigned } = await sb
+    .from('bookings')
+    .select('*')
+    .eq('status', 'Confirmed')
+    .is('assigned_driver_id', null)
+    .not('booking_ref', 'like', 'TEST%');
+
+  renderDispatchDrivers(drivers || [], activeBookings || []);
+  renderUnassigned(unassigned || []);
+}
+
+function renderDispatchDrivers(drivers, activeBookings) {
+  if (!drivers.length) {
+    document.getElementById('dispatch-drivers').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">🚗</div>No active drivers found.</div>`;
+    return;
+  }
+
+  let html = '';
+  drivers.forEach(d => {
+    const assigned = activeBookings.filter(b => b.assigned_driver_id === d.id);
+    const isOnline = d.is_online;
+    const statusColor = isOnline ? 'var(--success)' : 'var(--muted)';
+    const statusText = isOnline ? '🟢 Online' : '⚫ Offline';
+
+    html += `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-weight:600;font-size:14px;">${d.name || '—'}</div>
+        <div style="font-size:11px;color:${statusColor};">${statusText}</div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${d.email}</div>
+      <div style="font-size:12px;color:${assigned.length > 0 ? 'var(--warning)' : 'var(--success)'};">
+        ${assigned.length > 0 ? `📦 ${assigned.length} active delivery` : '✅ Available'}
+      </div>
+      ${assigned.map(b => `
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;padding:6px 8px;background:var(--surface2);border-radius:4px;">
+          ${b.booking_ref} — ${b.status}
+        </div>`).join('')}
+      <div style="display:flex;gap:6px;margin-top:10px;">
+        <button onclick="toggleDriverOnline('${d.id}', ${isOnline})"
+          style="flex:1;padding:6px;font-size:11px;border-radius:4px;border:1px solid var(--border);background:transparent;color:${isOnline ? 'var(--danger)' : 'var(--success)'};cursor:pointer;">
+          ${isOnline ? '⏸ Set Offline' : '▶ Set Online'}
+        </button>
+      </div>
+    </div>`;
+  });
+  document.getElementById('dispatch-drivers').innerHTML = html;
+}
+
+function renderUnassigned(bookings) {
+  document.getElementById('unassigned-count').textContent = `${bookings.length} unassigned`;
+
+  if (!bookings.length) {
+    document.getElementById('unassigned-list').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">✅</div>All bookings are assigned!</div>`;
+    return;
+  }
+
+  let html = `<table><thead><tr>
+    <th>Reference</th><th>Customer</th><th>Pickup</th><th>Date & Time</th><th>Type</th><th>Action</th>
+  </tr></thead><tbody>`;
+
+  bookings.forEach(b => {
+    html += `<tr>
+      <td><strong>${b.booking_ref||'—'}</strong></td>
+      <td>${b.customer_name||'—'}</td>
+      <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.pickup_address||'—'}</td>
+      <td>${b.pickup_date||'—'} ${b.pickup_time||''}</td>
+      <td>${b.delivery_type||'—'}</td>
+      <td style="display:flex;gap:6px;">
+        <button class="btn-view" onclick="autoDispatchOne('${b.id}')">⚡ Auto Assign</button>
+        <button class="btn-view" onclick="manualDispatch('${b.id}')">👤 Manual</button>
+      </td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('unassigned-list').innerHTML = html;
+}
+
+// ── AUTO DISPATCH SINGLE BOOKING ──
+async function autoDispatchOne(bookingId) {
+  const booking = allBookings.find(b => b.id === bookingId) ||
+    (await sb.from('bookings').select('*').eq('id', bookingId).single()).data;
+  if (!booking) { showToast('Booking not found', 'error'); return; }
+
+  const result = await findBestDriver(booking);
+  if (!result) {
+    showToast('⚠️ No available drivers found for this booking', 'error');
+    return;
+  }
+
+  await assignDriver(bookingId, result.driver);
+  showToast(`✅ Assigned to ${result.driver.name}`, 'success');
+  loadDispatch();
+  loadBookings();
+}
+
+// ── AUTO DISPATCH ALL ──
+async function runAutoDispatch() {
+  const btn = document.querySelector('[onclick="runAutoDispatch()"]');
+  btn.textContent = '⚡ Dispatching...'; btn.disabled = true;
+
+  const { data: unassigned } = await sb
+    .from('bookings')
+    .select('*')
+    .eq('status', 'Confirmed')
+    .is('assigned_driver_id', null)
+    .not('booking_ref', 'like', 'TEST%');
+
+  if (!unassigned?.length) {
+    showToast('No unassigned bookings to dispatch', '');
+    btn.textContent = '⚡ Auto Dispatch All'; btn.disabled = false;
+    return;
+  }
+
+  let assigned = 0;
+  for (const booking of unassigned) {
+    const result = await findBestDriver(booking);
+    if (result) {
+      await assignDriver(booking.id, result.driver);
+      assigned++;
+    }
+  }
+
+  btn.textContent = '⚡ Auto Dispatch All'; btn.disabled = false;
+  showToast(`✅ Assigned ${assigned} of ${unassigned.length} bookings`, 'success');
+  loadDispatch();
+  loadBookings();
+}
+
+// ── FIND BEST DRIVER ──
+async function findBestDriver(booking) {
+  const { data: drivers } = await sb
+    .from('drivers')
+    .select('*')
+    .eq('status', 'active')
+    .eq('is_online', true);
+
+  if (!drivers?.length) return null;
+
+  // Get pickup coords
+  const pickupCoords = await geocodeAddress(booking.pickup_address);
+
+  // Get all active deliveries
+  const { data: activeDeliveries } = await sb
+    .from('bookings')
+    .select('*')
+    .in('status', ['Confirmed', 'Picked Up', 'In Transit'])
+    .not('assigned_driver_id', 'is', null);
+
+  const bookingDate = booking.pickup_date;
+  const bookingTime = booking.pickup_time;
+
+  let bestDriver = null;
+  let bestScore = Infinity;
+
+  for (const driver of drivers) {
+    // Get driver's active deliveries on same date
+    const driverDeliveries = (activeDeliveries || []).filter(d =>
+      d.assigned_driver_id === driver.id &&
+      d.pickup_date === bookingDate &&
+      d.id !== booking.id
+    );
+
+    // Check time conflict — if driver has delivery within 1 hour of this booking
+    let hasConflict = false;
+    for (const existing of driverDeliveries) {
+      if (existing.pickup_time && bookingTime) {
+        const existingMins = timeToMinutes(existing.pickup_time);
+        const newMins = timeToMinutes(bookingTime);
+        if (Math.abs(existingMins - newMins) < 60) {
+          // Check if locations are far apart (>10 miles)
+          if (pickupCoords) {
+            const existingCoords = await geocodeAddress(existing.pickup_address);
+            if (existingCoords) {
+              const dist = getDistanceMiles(pickupCoords.lat, pickupCoords.lng, existingCoords.lat, existingCoords.lng);
+              if (dist > 10) { hasConflict = true; break; }
+            }
+          }
+        }
+      }
+    }
+
+    if (hasConflict) continue;
+
+    // Score driver — fewer active deliveries = better
+    let score = driverDeliveries.length;
+
+    // Factor in distance if we have coords
+    if (pickupCoords && driver.last_lat && driver.last_lng) {
+      const dist = getDistanceMiles(pickupCoords.lat, pickupCoords.lng, driver.last_lat, driver.last_lng);
+      score += dist * 0.1;
+    }
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestDriver = driver;
+    }
+  }
+
+  return bestDriver ? { driver: bestDriver } : null;
+}
+
+function timeToMinutes(timeStr) {
+  if (!timeStr) return 0;
+  const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+  if (!match) return 0;
+  let hours = parseInt(match[1]);
+  const mins = parseInt(match[2]);
+  const period = match[3]?.toUpperCase();
+  if (period === 'PM' && hours !== 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + mins;
+}
+
+// ── ASSIGN DRIVER ──
+async function assignDriver(bookingId, driver) {
+  const { error } = await sb.from('bookings').update({
+    assigned_driver_id: driver.id,
+    assigned_driver_name: driver.name,
+    assigned_at: new Date().toISOString()
+  }).eq('id', bookingId);
+  if (error) console.error('Assign error:', error);
+}
+
+// ── MANUAL DISPATCH MODAL ──
+async function manualDispatch(bookingId) {
+  const { data: drivers } = await sb.from('drivers').select('*').eq('status', 'active');
+  if (!drivers?.length) { showToast('No active drivers available', 'error'); return; }
+
+  document.getElementById('modal-ref').textContent = '👤 Assign Driver';
+  document.getElementById('modal-body').innerHTML = `
+    <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Select a driver to assign this booking to:</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${drivers.map(d => `
+        <button onclick="assignAndClose('${bookingId}', '${d.id}', '${d.name}')"
+          style="padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);cursor:pointer;text-align:left;font-family:'DM Sans',sans-serif;font-size:14px;transition:all .2s;"
+          onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+          🚗 ${d.name} <span style="color:var(--muted);font-size:12px;">— ${d.email}</span>
+          ${d.is_online ? '<span style="color:var(--success);float:right;font-size:11px;">🟢 Online</span>' : '<span style="color:var(--muted);float:right;font-size:11px;">⚫ Offline</span>'}
+        </button>`).join('')}
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+async function assignAndClose(bookingId, driverId, driverName) {
+  closeModalDirect();
+  const { error } = await sb.from('bookings').update({
+    assigned_driver_id: driverId,
+    assigned_driver_name: driverName,
+    assigned_at: new Date().toISOString()
+  }).eq('id', bookingId);
+  if (error) { showToast('Failed to assign', 'error'); return; }
+  showToast(`✅ Assigned to ${driverName}`, 'success');
+  loadBookings();
+  loadDispatch();
+}
+
+// ── TOGGLE DRIVER ONLINE ──
+async function toggleDriverOnline(driverId, currentOnline) {
+  const { error } = await sb.from('drivers').update({ is_online: !currentOnline }).eq('id', driverId);
+  if (error) { showToast('Failed to update', 'error'); return; }
+  showToast(currentOnline ? '⚫ Driver set offline' : '🟢 Driver set online', 'success');
+  loadDispatch();
+}
+
+// ── TOAST ──
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── INIT ──
+checkAuth();
+</script>
+</body>
+</html>
